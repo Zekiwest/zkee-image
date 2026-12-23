@@ -236,21 +236,16 @@ class MoonTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "nt", "Windows encrypted installation")
     def test_fresh_install_initializes_zkee_and_shows_markdown_after_save(self):
-        def fake_window(args, load, save, default_base, normalize):
-            self.assertIsNone(args.base_url)
-            self.assertEqual(default_base, "https://zkee.ai/v1")
-            save(default_base, TEST_KEY, defaults={"model": "gpt-image-2.5-ext-sunburst",
-                                                 "size": "9:16", "resolution": "1k"})
-            return 0
-
         with mock.patch.dict(os.environ, {"MOON_IMAGE_API_KEY": "", "MOON_IMAGE_BASE_URL": ""}):
-            with mock.patch("setup_gui.run", side_effect=fake_window):
+            with mock.patch("desktop.ask_key", return_value=TEST_KEY) as prompt:
                 self.assertEqual(moon.onboard(argparse.Namespace()), 0)
+                prompt.assert_called_once_with("https://zkee.ai/v1")
+                self.assertEqual(moon.credentials()[1], TEST_KEY)
         events = [json.loads(line) for line in self.output.getvalue().splitlines()]
         self.assertEqual(events[-2]["event"], "configured")
         self.assertEqual(events[-1]["event"], "parameters")
         self.assertEqual(events[-1]["phase"], "after_configuration")
-        self.assertIn("9:16", events[-1]["markdown"])
+        self.assertEqual(moon.load_config()["size"], "1:1")
         self.assertNotIn(TEST_KEY, (self.root / "state/config.json").read_text(encoding="utf-8"))
         self.assertNotIn(TEST_KEY, self.output.getvalue())
         self.assertFalse(self.fake.posts)

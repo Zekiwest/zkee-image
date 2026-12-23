@@ -1,3 +1,3 @@
 @echo off
-python "%~dp0scripts\moon_image.py" onboard
+python "%~dp0install.py"
 if errorlevel 1 pause

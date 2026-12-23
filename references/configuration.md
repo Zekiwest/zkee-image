@@ -3,12 +3,11 @@
 首次安装时，安装方在复制 skill 后执行以下命令；仅复制目录不会自动运行安装钩子：
 
 ```text
-python RUNNER parameters
-python RUNNER onboard
+python install.py
 ```
 
-`RUNNER` 是此 skill 内 `scripts/moon_image.py` 的绝对路径。在 Codex 中先把
-`parameters` 输出作为 Markdown 参数表展示，再启动 `onboard`。也可双击包内
+在安装目录使用 Python 3.10+，详见 [README](../README.md)。后续命令使用技能内
+`.venv` 的解释器，`RUNNER` 指 `scripts/moon_image.py`。Windows 也可双击包内
 `setup.cmd`。已配置时复用已有密钥并展示参数；未配置时打开本机密码窗口。
 仅编辑、审查、讨论技能时不打开窗口。本命令不提交生图、不查询计费接口。
 
@@ -41,11 +40,9 @@ python RUNNER onboard
 
 ## 密钥输入和本机保存
 
-窗口由技能的 Python/Tkinter 脚本创建，并非每台电脑自带的 Codex 原生窗口。
-运行需要 Python 3.10+，窗口需要 Tkinter；图片处理还需 `requirements.txt`
-中的 Pillow。常见 Windows 官方 Python 安装包含 Tkinter；精简安装可能没有。
-缺少 Pillow 时使用同一解释器安装 `python -m pip install -r REQUIREMENTS_PATH`。
-无 Tkinter 或无桌面时，在用户自己的终端运行 `python RUNNER configure` 隐藏输入。
+首次只输入 Key。macOS 使用系统密码框，无需 Tkinter；Windows 使用 Tkinter；
+Linux 使用 Zenity 或 Tkinter，并需要 Secret Service。无桌面时可在用户自己的
+终端运行 `python RUNNER configure` 隐藏输入。系统密钥库不可用时不保存明文。
 
 当前 Codex 普通询问弹窗没有隐藏密码字段，回答会进入会话，因此不用于输入密钥。
 Codex 可以用询问弹窗获取非敏感的模型/比例偏好，但实际密钥由本机密码窗口收取。
@@ -53,14 +50,13 @@ Codex 可以用询问弹窗获取非敏感的模型/比例偏好，但实际密�
 
 配置前明确告知用户：
 
-> API Key 只在本机使用当前 Windows 用户的 DPAPI 加密保存，不写入 Codex 聊天、
-> 项目或技能包，也不上传到云端配置存储。调用 API 时会通过 HTTPS 发送给你配置的
-> Zkee 服务进行身份验证。更换电脑或 Windows 账户后需要重新配置。
+> API Key 通过本机 macOS 钥匙串、Windows DPAPI 或 Linux Secret Service 保存，
+> 不写入聊天、项目或技能包。调用 API 时会通过 HTTPS 发送给你配置的 Zkee 服务进行身份验证。
+> 更换电脑或系统账户后需要重新配置。
 
 默认保存到 `~/.codex/moon-image/config.json`；设置了 `CODEX_HOME` 时使用对应
-目录。密钥与当前 Windows 用户和 API 地址绑定，不能把加密文件当成跨机器迁移包。
-当前版本仅在 Windows 实现持久加密保存；其他系统可使用环境变量，不承诺相同的
-持久保存流程。没有 `--api-key` 参数，避免密钥进入命令参数和终端历史。
+目录。Windows 配置文件包含密文，macOS 和 Linux 仅记录存储类型和非密钥参数。
+密钥与 API 地址绑定。没有 `--api-key` 参数，避免密钥进入命令参数和终端历史。
 
 配置完成后，本机显示成功提示和参数摘要；runner 输出 `configured` 及带 `markdown`
 字段的 `parameters` 事件。Codex 必须主动渲染完整 Markdown 参数表与隐私说明，
@@ -69,7 +65,8 @@ Codex 可以用询问弹窗获取非敏感的模型/比例偏好，但实际密�
 
 ## 修改与检查
 
-主动修改密钥/地址/默认模型/默认比例时运行 `python RUNNER configure --gui`。
+修改密钥时运行 `python RUNNER configure --gui`。macOS 仅输入 Key，可通过
+`--base-url` 指定地址。生成时可用 `--model` 和 `--size` 指定模型和比例。
 新配置初始地址始终是 `https://zkee.ai/v1`；已有配置保留原地址，不把旧地址的
 Key 自动转发给新地址。改地址时需重新输入该地址的 Key。
 

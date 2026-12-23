@@ -8,10 +8,10 @@ RESOLUTION_NOTICE = "若使用其余分辨率请上zkee网站使用无限画布�
 DEFAULTS = {"model": MODELS[0], "size": "1:1", "resolution": RESOLUTION}
 ONBOARDING_VERSION = "gpt-trio-1k-v1"
 PRIVACY_NOTICE = (
-    "API Key 只在本机使用当前 Windows 用户的 DPAPI 加密保存，"
-    "不写入 Codex 聊天、项目或技能包，也不上传到云端配置存储。"
+    "API Key 通过本机 macOS 钥匙串、Windows DPAPI 或 Linux Secret Service 保存，"
+    "不写入聊天、项目或技能包。"
     "调用 API 时会通过 HTTPS 发送给你配置的 Zkee 服务进行身份验证。"
-    "更换电脑或 Windows 账户后需要重新配置。"
+    "更换电脑或系统账户后需要重新配置。"
 )
 
 

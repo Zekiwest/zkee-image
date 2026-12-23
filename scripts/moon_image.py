@@ -24,6 +24,7 @@ import urllib.parse
 import urllib.request
 import uuid
 
+import desktop
 import image_media as media
 import image_options as options
 
@@ -125,7 +126,7 @@ def validate_key(key):
 
 def dpapi(data, endpoint, decrypt=False):
     if os.name != "nt":
-        raise MoonError("持久加密凭据目前支持 Windows；其他系统请使用 MOON_IMAGE_API_KEY 环境变量。")
+        raise MoonError("此密钥属于 Windows 账户，请在本机重新配置。")
     from ctypes import wintypes
 
     class Blob(ctypes.Structure):
@@ -177,6 +178,10 @@ def validate_options(model, size, resolution):
     return {"model": model, "size": size, "resolution": options.RESOLUTION}
 
 
+def key_account(base):
+    return hashlib.sha256(f"{state_home().resolve()}\n{base}".encode()).hexdigest()
+
+
 def save_config(base, key, group="", defaults=None):
     base, key = normalize_base(base), validate_key(key)
     previous = load_config()
@@ -184,9 +189,12 @@ def save_config(base, key, group="", defaults=None):
     selected["resolution"] = options.RESOLUTION
     selected.update(defaults or {})
     selected = validate_options(**selected)
-    protected = base64.b64encode(dpapi(key.encode("utf-8"), base)).decode("ascii")
-    config = {"version": 1, "base_url": base, **selected,
-              "group_label": group.strip(), "protected_api_key": protected}
+    config = {"version": 1, "base_url": base, **selected, "group_label": group.strip()}
+    if sys.platform == "win32":
+        config["protected_api_key"] = base64.b64encode(dpapi(key.encode(), base)).decode("ascii")
+    else:
+        desktop.system_key(key_account(base), key)
+        config["credential_store"] = "system-keyring"
     save_json(state_home() / "config.json", config)
     return config
 
@@ -197,16 +205,20 @@ def credentials(base_override=None):
                           or config.get("base_url") or DEFAULT_BASE)
     key = os.environ.get("MOON_IMAGE_API_KEY", "").strip()
     source = "environment"
-    if not key and config.get("protected_api_key"):
+    if not key and (config.get("protected_api_key") or config.get("credential_store") == "system-keyring"):
         saved_base = normalize_base(config.get("base_url", DEFAULT_BASE))
         if base != saved_base:
             raise MoonError("地址已改变。请配置该地址的 Key，或同时设置 MOON_IMAGE_API_KEY；不会转发原地址的 Key。")
-        try:
-            encrypted = base64.b64decode(config["protected_api_key"], validate=True)
-            key = dpapi(encrypted, saved_base, decrypt=True).decode("utf-8")
-        except (ValueError, UnicodeError):
-            raise MoonError("加密配置无效，请重新配置。") from None
-        source = "windows-dpapi"
+        if config.get("credential_store") == "system-keyring":
+            key = desktop.system_key(key_account(base))
+            source = "system-keyring"
+        else:
+            try:
+                encrypted = base64.b64decode(config["protected_api_key"], validate=True)
+                key = dpapi(encrypted, saved_base, decrypt=True).decode("utf-8")
+            except (ValueError, UnicodeError):
+                raise MoonError("加密配置无效，请重新配置。") from None
+            source = "windows-dpapi"
     if not key:
         raise CredentialsMissing("尚未配置 API Key。首次安装可运行 onboard；首次生图也会打开本机配置窗口。")
     return base, validate_key(key), source, config
@@ -653,6 +665,15 @@ def status(args):
 
 
 def configure_gui(args):
+    if hasattr(args, "continue_generation") or sys.platform == "darwin":
+        config = load_config()
+        base = normalize_base(args.base_url or config.get("base_url") or DEFAULT_BASE)
+        key = desktop.ask_key(base)
+        if key is None:
+            return 1
+        save_config(base, key, args.group if args.group is not None else config.get("group_label", ""))
+        configuration_saved()
+        return 0
     try:
         import tkinter
         from setup_gui import run
@@ -679,7 +700,7 @@ def emit_parameters(base=None, config=None, phase="parameters", remember=False):
 def configuration_saved():
     config = load_config()
     emit("configured", base_url=config["base_url"], config_file=str(state_home() / "config.json"),
-         credential_storage="windows-dpapi", model_visibility_checked=False)
+         credential_storage=config.get("credential_store", "windows-dpapi"), model_visibility_checked=False)
     emit_parameters(base=config["base_url"], config=config, phase="after_configuration", remember=True)
 
 
@@ -775,7 +796,7 @@ def main():
     setup.set_defaults(handler=onboard)
     summary = commands.add_parser("parameters", help="以 Markdown 展示模型、比例和本机配置说明")
     summary.set_defaults(handler=parameters)
-    config = commands.add_parser("configure", help="一次性保存 Key（Windows DPAPI 加密）")
+    config = commands.add_parser("configure", help="使用系统凭据保护保存 Key")
     config.add_argument("--gui", action="store_true")
     config.add_argument("--from-env", action="store_true")
     config.add_argument("--base-url")
@@ -813,7 +834,7 @@ def main():
     except SetupCancelled as exc:
         emit("cancelled", message=str(exc))
         return 2
-    except (MoonError, media.MediaError) as exc:
+    except (MoonError, media.MediaError, desktop.DesktopError) as exc:
         emit("error", message=str(exc))
         return 1
     except KeyboardInterrupt:

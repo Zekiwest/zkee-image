@@ -24,39 +24,35 @@ must include this exact reminder:
 When the request requires another resolution, give that reminder and do not
 silently generate a 1k substitute. There is no separate `quality` parameter.
 
-Resolve `scripts/moon_image.py` relative to this skill's directory; it needs
-Python 3.10+ and Pillow from the bundled `requirements.txt`. The commands below
-abbreviate that absolute path as `RUNNER`. If an actual generation reports a
-missing Pillow dependency, install it with the same interpreter using
-`python -m pip install -r ABSOLUTE_REQUIREMENTS_PATH` when execution permissions
-allow, then continue the original request. Dependency validation happens before
-setup or submission, so that specific failure has not created a paid task.
+Resolve `scripts/moon_image.py` relative to this skill's directory (`RUNNER`).
+For all runner commands below, `python` means the skill's `.venv/bin/python`
+or `.venv/Scripts/python.exe` on Windows. If the environment or dependencies
+are missing, use Python 3.10+ to run `install.py --no-setup` from the skill
+directory when allowed. Then continue the original request.
 
 ## Installation and first use
 
-When explicitly installing this skill, configure it during that installation:
-after copying it to the intended skill directory, run `python RUNNER parameters`,
-render its Markdown table in Codex with the privacy notice below, then run
-`python RUNNER onboard`. Double-clicking `setup.cmd` runs the same onboarding.
+When explicitly installing this skill, follow [README.md](README.md): after
+copying to the host's skill directory, explain the privacy notice below and
+run `python install.py` there with Python 3.10+ (or use `python3` or
+`uv run --no-project --python 3.12 install.py`). This prepares dependencies,
+runs `onboard` and checks local `status`. Do not stop at copying the files.
 Copying a folder alone cannot execute an installation hook: the installing agent
 must run this entry point. Editing, reviewing, or discussing the skill alone
 does not open a window or request a new Key.
 
 `onboard` opens the local setup window only if no credentials exist. The initial
 address for a new configuration is `https://zkee.ai/v1`; an existing configured
-address and Key stay together. The user can open `/keys` and enter their Key in
-the masked field, select one of the three models, and set a default aspect ratio.
+address and Key stay together. The user enters only the Key in a masked field.
 Installing/configuring never submits an image. Already-configured users get the
 parameter summary without re-entering a Key.
 
 If installation setup was skipped, the first requested `generate` opens the same
-window when needed. “保存并继续生图” saves the Key and continues the **same prompt**,
-including the model and ratio selected in that window. Closing/cancelling returns
+window when needed. Saving continues the **same prompt** with existing defaults.
+Closing/cancelling returns
 exit code `2` and a `cancelled` event without submitting. Stop; do not reopen it.
-Credentials are reused on later requests. Each new computer/Windows account needs
-its own configuration. The window needs Python with Tkinter; persistent encrypted
-storage currently supports Windows. This is a window supplied by the skill,
-not a window built into every installation of Codex.
+Credentials are reused on later requests. The local prompt uses macOS native
+dialogs, Windows Tkinter, or Linux Zenity/Tkinter. Linux requires Secret Service.
 
 Codex's ordinary question popup returns text to the conversation and has no
 masked secret field in the current tools. Use it only for non-secret preferences
@@ -66,9 +62,9 @@ arguments. If the GUI is unavailable, the user can run `python RUNNER configure`
 in their own terminal for hidden input.
 
 Before Key entry, tell the user:
-“API Key 只在本机使用当前 Windows 用户的 DPAPI 加密保存，不写入 Codex 聊天、
-项目或技能包，也不上传到云端配置存储。调用 API 时会通过 HTTPS 发送给你配置的
-Zkee 服务进行身份验证。更换电脑或 Windows 账户后需要重新配置。”
+“API Key 通过本机 macOS 钥匙串、Windows DPAPI 或 Linux Secret Service 保存，
+不写入聊天、项目或技能包。调用 API 时会通过 HTTPS 发送给你配置的 Zkee 服务进行身份验证。
+更换电脑或系统账户后需要重新配置。”
 Do not claim the Key is never transmitted: API authentication requires it.
 
 The runner emits `parameters` events containing a safe `markdown` field before

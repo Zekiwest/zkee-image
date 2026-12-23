@@ -1,1 +1,2 @@
 Pillow>=10.4,<13
+keyring>=25,<26; sys_platform == 'darwin' or sys_platform == 'linux'
