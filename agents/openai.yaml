@@ -1,0 +1,4 @@
+interface:
+  display_name: "zkee-image"
+  short_description: "Three Zkee GPT image models, flexible ratios, fixed 1k"
+  default_prompt: "用 $zkee-image 生成一张图片：一只坐在窗边的橘猫，水彩风格。"
